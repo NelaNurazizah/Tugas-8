@@ -1,0 +1,1805 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Robot Manipulator 3-DoF | IoT Dashboard</title>
+
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <style>
+    /* ========================================
+       1. GLOBAL STYLE
+    ======================================== */
+
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --card: #111827;
+      --border: #334155;
+      --primary: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --success: #4ade80;
+      --danger: #f87171;
+      --warning: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Segoe UI', sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: auto;
+    }
+
+    h1, h2, h3, p {
+      margin-top: 0;
+    }
+
+    h1 {
+      font-size: 25px;
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+
+    h2 {
+      font-size: 17px;
+      margin-bottom: 18px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    /* ========================================
+       2. HEADER DAN KONEKSI
+    ======================================== */
+
+    .header {
+      border-top: 3px solid var(--primary);
+    }
+
+    .tag {
+      display: inline-block;
+      background: #0c4a6e;
+      color: #7dd3fc;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+
+    .connection-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 15px 0;
+    }
+
+    .status-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 12px;
+      border-radius: 10px;
+    }
+
+    .status-card small {
+      display: block;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .connected {
+      background: #14532d;
+      color: var(--success);
+    }
+
+    .disconnected {
+      background: #7f1d1d;
+      color: #fca5a5;
+    }
+
+    .waiting {
+      background: #78350f;
+      color: var(--warning);
+    }
+
+    .config-box {
+      display: flex;
+      gap: 10px;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 10px;
+      outline: none;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    input:focus {
+      border-color: var(--primary);
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 12px 16px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: 0.2s;
+    }
+
+    button:hover:not(:disabled) {
+      filter: brightness(1.2);
+    }
+
+    button:disabled,
+    input:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: #0284c7;
+      color: white;
+    }
+
+    /* ========================================
+       3. SAFETY SYSTEM
+    ======================================== */
+
+    .safety-panel {
+      border: 1px solid #166534;
+      background: #052e16;
+      padding: 15px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+
+    .safety-panel.danger {
+      background: #450a0a;
+      border-color: #ef4444;
+    }
+
+    .safety-panel.unknown {
+      background: #422006;
+      border-color: #a16207;
+    }
+
+    .safety-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .safety-desc {
+      font-size: 12px;
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    /* ========================================
+       4. LAYOUT DASHBOARD
+    ======================================== */
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    /* ========================================
+       5. MANUAL CONTROL
+    ======================================== */
+
+    .control-group {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 12px;
+    }
+
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .joint-name {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .joint-desc {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .angle-val {
+      color: var(--primary);
+      font-family: monospace;
+      font-size: 21px;
+      font-weight: bold;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      min-width: 0;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    input[type="number"] {
+      width: 75px;
+      text-align: center;
+      color: var(--primary);
+      font-weight: bold;
+    }
+
+    .range-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    /* ========================================
+       6. PRESET OTOMATIS
+    ======================================== */
+
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .btn-preset {
+      background: #334155;
+      color: var(--text);
+      padding: 14px 8px;
+    }
+
+    .btn-preset.active {
+      background: #0369a1;
+      border: 1px solid var(--primary);
+    }
+
+    .btn-preset span {
+      display: block;
+      font-size: 10px;
+      font-weight: normal;
+      margin-top: 5px;
+      color: #cbd5e1;
+    }
+
+    /* ========================================
+       7. VISUALISASI ROBOT ARM
+    ======================================== */
+
+    .robot-view {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 15px;
+    }
+
+    .robot-view svg {
+      width: 100%;
+      display: block;
+    }
+
+    .coordinate-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .coordinate-card {
+      text-align: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px 5px;
+    }
+
+    .coordinate-card small {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .coordinate-value {
+      font-family: monospace;
+      font-size: 24px;
+      color: var(--primary);
+      font-weight: bold;
+      margin: 6px 0;
+    }
+
+    /* ========================================
+       8. TELEMETRY MONITOR
+    ======================================== */
+
+    .telemetry-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .telemetry-row:last-child {
+      border-bottom: none;
+    }
+
+    .telemetry-value {
+      color: var(--primary);
+      font-family: monospace;
+      font-weight: bold;
+    }
+
+    .mode-display {
+      background: var(--bg);
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 12px;
+      text-align: center;
+      color: var(--primary);
+      font-weight: bold;
+    }
+
+    /* ========================================
+       9. ACTIVITY LOG
+    ======================================== */
+
+    .activity-log {
+      background: #020617;
+      border-radius: 10px;
+      padding: 12px;
+      height: 150px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 11px;
+      line-height: 1.8;
+    }
+
+    .log-info {
+      color: #94a3b8;
+    }
+
+    .log-success {
+      color: var(--success);
+    }
+
+    .log-danger {
+      color: var(--danger);
+    }
+
+    .log-warning {
+      color: var(--warning);
+    }
+
+    footer {
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 10px;
+    }
+
+    /* ========================================
+       10. RESPONSIVE DESIGN
+    ======================================== */
+
+    @media (max-width: 850px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 10px;
+      }
+
+      .panel {
+        padding: 15px;
+      }
+
+      h1 {
+        font-size: 21px;
+      }
+
+      .coordinate-value {
+        font-size: 19px;
+      }
+
+      .btn-preset {
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="container">
+
+    <!-- ========================================
+         HEADER DAN STATUS KONEKSI
+    ========================================= -->
+
+    <section class="panel header">
+
+      <div class="tag">PRAKTIKUM IoT — BAB 8</div>
+
+      <h1>Robot Manipulator 3-DoF</h1>
+
+      <p class="subtitle">
+        Spatial Robot Arm with End-Effector<br>
+        ESP32 • Wokwi • MQTT • Web Dashboard
+      </p>
+
+      <div class="connection-grid">
+
+        <div class="status-card">
+          <small>MQTT Broker</small>
+          <span id="brokerStatus" class="badge disconnected">
+            Terputus
+          </span>
+        </div>
+
+        <div class="status-card">
+          <small>ESP32 Device</small>
+          <span id="deviceStatus" class="badge waiting">
+            Menunggu
+          </span>
+        </div>
+
+      </div>
+
+      <div class="config-box">
+
+        <input
+          type="text"
+          id="deviceId"
+          value="arm_tugas8_01"
+          placeholder="Masukkan Device ID"
+        >
+
+        <button
+          class="btn-primary"
+          onclick="connectMQTT()"
+        >
+          Hubungkan
+        </button>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================
+         SISTEM PENGAMAN
+    ========================================= -->
+
+    <section id="safetyPanel" class="safety-panel unknown">
+
+      <div id="safetyTitle" class="safety-title">
+        MENUNGGU STATUS PENGAMAN
+      </div>
+
+      <p id="safetyDesc" class="safety-desc">
+        Menunggu data Limit Switch dari ESP32.
+      </p>
+
+    </section>
+
+    <div class="dashboard-grid">
+
+      <div>
+
+        <!-- ========================================
+             KONTROL MANUAL
+        ========================================= -->
+
+        <section class="panel">
+
+          <h2>Manual Joint Control</h2>
+
+          <div id="jointControls"></div>
+
+        </section>
+
+        <!-- ========================================
+             MODE OTOMATIS
+        ========================================= -->
+
+        <section class="panel">
+
+          <h2>Automatic Preset Sequence</h2>
+
+          <div class="presets">
+
+            <button
+              id="preset-home"
+              class="btn-preset motion-control"
+              onclick="setPreset('home')"
+              disabled
+            >
+              HOME
+              <span>Posisi Netral</span>
+            </button>
+
+            <button
+              id="preset-pick"
+              class="btn-preset motion-control"
+              onclick="setPreset('pick')"
+              disabled
+            >
+              PICK
+              <span>Posisi Ambil</span>
+            </button>
+
+            <button
+              id="preset-place"
+              class="btn-preset motion-control"
+              onclick="setPreset('place')"
+              disabled
+            >
+              PLACE
+              <span>Posisi Taruh</span>
+            </button>
+
+          </div>
+
+          <p class="subtitle" style="margin:12px 0 0">
+            Servo bergerak secara bertahap dan berurutan
+            sesuai program ESP32.
+          </p>
+
+        </section>
+
+      </div>
+
+      <div>
+
+        <!-- ========================================
+             VISUALISASI ROBOT ARM
+        ========================================= -->
+
+        <section class="panel">
+
+          <h2>Robot Arm Visualization</h2>
+
+          <div class="robot-view">
+
+            <svg viewBox="0 0 360 290">
+
+              <defs>
+                <pattern
+                  id="grid"
+                  width="20"
+                  height="20"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <path
+                    d="M 20 0 L 0 0 0 20"
+                    fill="none"
+                    stroke="#334155"
+                    stroke-width="0.5"
+                  />
+                </pattern>
+              </defs>
+
+              <rect
+                width="360"
+                height="290"
+                fill="url(#grid)"
+              />
+
+              <text
+                x="12"
+                y="18"
+                fill="#94a3b8"
+                font-size="10"
+              >
+                SIDE VIEW — FORWARD KINEMATICS
+              </text>
+
+              <!-- Sumbu koordinat -->
+
+              <line
+                x1="180" y1="150"
+                x2="345" y2="150"
+                stroke="#475569"
+                stroke-dasharray="4"
+              />
+
+              <line
+                x1="180" y1="150"
+                x2="180" y2="30"
+                stroke="#475569"
+                stroke-dasharray="4"
+              />
+
+              <text x="345" y="143"
+                fill="#94a3b8" font-size="10">R</text>
+
+              <text x="187" y="35"
+                fill="#94a3b8" font-size="10">Z</text>
+
+              <!-- Base robot -->
+
+              <ellipse
+                cx="180" cy="187"
+                rx="43" ry="10"
+                fill="#020617"
+              />
+
+              <rect
+                x="140" y="175"
+                width="80" height="13"
+                rx="4" fill="#475569"
+              />
+
+              <rect
+                x="165" y="150"
+                width="30" height="27"
+                rx="5" fill="#64748b"
+              />
+
+              <!-- Lengan robot -->
+
+              <line
+                id="arm1"
+                x1="180" y1="150"
+                x2="240" y2="150"
+                stroke="#38bdf8"
+                stroke-width="17"
+                stroke-linecap="round"
+              />
+
+              <line
+                id="arm2"
+                x1="240" y1="150"
+                x2="300" y2="150"
+                stroke="#38bdf8"
+                stroke-width="13"
+                stroke-linecap="round"
+              />
+
+              <!-- Joint -->
+
+              <circle
+                cx="180" cy="150"
+                r="10" fill="#1e293b"
+                stroke="#94a3b8"
+                stroke-width="3"
+              />
+
+              <circle
+                id="elbowJoint"
+                cx="240" cy="150"
+                r="9" fill="#1e293b"
+                stroke="#94a3b8"
+                stroke-width="3"
+              />
+
+              <!-- Gripper -->
+
+              <g id="gripperGroup"
+                 transform="translate(300 150)">
+
+                <rect
+                  x="-5" y="-9"
+                  width="15" height="18"
+                  rx="3" fill="#64748b"
+                />
+
+                <path
+                  id="gripperTop"
+                  d="M 8 -5 L 16 -12 L 23 -12"
+                  fill="none"
+                  stroke="#e2e8f0"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                />
+
+                <path
+                  id="gripperBottom"
+                  d="M 8 5 L 16 12 L 23 12"
+                  fill="none"
+                  stroke="#e2e8f0"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                />
+
+              </g>
+
+              <!-- Indikator rotasi base -->
+
+              <circle
+                cx="45" cy="245" r="25"
+                fill="#1e293b"
+                stroke="#475569"
+              />
+
+              <line
+                id="baseIndicator"
+                x1="45" y1="245"
+                x2="67" y2="245"
+                stroke="#38bdf8"
+                stroke-width="3"
+                stroke-linecap="round"
+              />
+
+              <circle
+                cx="45" cy="245" r="4"
+                fill="#94a3b8"
+              />
+
+              <text
+                id="baseRotation"
+                x="80" y="249"
+                fill="#94a3b8"
+                font-size="11"
+              >
+                Base Rotation: --
+              </text>
+
+            </svg>
+
+          </div>
+
+          <div class="coordinate-grid">
+
+            <div class="coordinate-card">
+              <small>KOORDINAT X</small>
+              <div id="coordX" class="coordinate-value">--</div>
+              <small>cm</small>
+            </div>
+
+            <div class="coordinate-card">
+              <small>KOORDINAT Y</small>
+              <div id="coordY" class="coordinate-value">--</div>
+              <small>cm</small>
+            </div>
+
+            <div class="coordinate-card">
+              <small>KOORDINAT Z</small>
+              <div id="coordZ" class="coordinate-value">--</div>
+              <small>cm</small>
+            </div>
+
+          </div>
+
+          <p class="subtitle" style="margin:12px 0 0">
+            Visualisasi proyeksi samping berdasarkan
+            telemetri ESP32. L1 = 10 cm, L2 = 10 cm,
+            tinggi basis = 5 cm.
+          </p>
+
+        </section>
+
+        <!-- ========================================
+             MONITORING TELEMETRI
+        ========================================= -->
+
+        <section class="panel">
+
+          <h2>Real-Time Telemetry</h2>
+
+          <div class="telemetry-row">
+            <span>Base (θ1)</span>
+            <span id="actual-base"
+                  class="telemetry-value">--</span>
+          </div>
+
+          <div class="telemetry-row">
+            <span>Shoulder (θ2)</span>
+            <span id="actual-shoulder"
+                  class="telemetry-value">--</span>
+          </div>
+
+          <div class="telemetry-row">
+            <span>Elbow (θ3)</span>
+            <span id="actual-elbow"
+                  class="telemetry-value">--</span>
+          </div>
+
+          <div class="telemetry-row">
+            <span>Gripper</span>
+            <span id="actual-gripper"
+                  class="telemetry-value">--</span>
+          </div>
+
+          <div class="telemetry-row">
+            <span>Limit Switch</span>
+            <span id="limitStatus"
+                  class="telemetry-value">--</span>
+          </div>
+
+          <div class="telemetry-row">
+            <span>Update Terakhir</span>
+            <span id="lastUpdate"
+                  class="telemetry-value">--</span>
+          </div>
+
+          <div id="modeDisplay" class="mode-display">
+            MODE: MENUNGGU
+          </div>
+
+        </section>
+
+      </div>
+
+    </div>
+
+    <!-- ========================================
+         ACTIVITY LOG
+    ========================================= -->
+
+    <section class="panel">
+
+      <h2>System Activity Log</h2>
+
+      <div id="activityLog" class="activity-log"></div>
+
+    </section>
+
+    <footer>
+      Praktikum Internet of Things — Bab 8<br>
+      Robot Manipulator 3-DoF Spatial Control System
+    </footer>
+
+  </main>
+
+  <script>
+
+    // ========================================
+    // 1. KONFIGURASI MQTT DAN STATUS
+    // ========================================
+
+    let client = null;
+    let activeDeviceId = "";
+
+    let brokerConnected = false;
+    let deviceOnline = false;
+    let limitActive = true;
+    let telemetryReady = false;
+    let lastTelemetryTime = 0;
+
+    const brokerUrl =
+      "wss://broker.hivemq.com:8884/mqtt";
+
+    const joints = [
+      {
+        id: "base",
+        name: "Base (θ1)",
+        desc: "Rotasi horizontal",
+        pin: 13
+      },
+      {
+        id: "shoulder",
+        name: "Shoulder (θ2)",
+        desc: "Elevasi lengan",
+        pin: 14
+      },
+      {
+        id: "elbow",
+        name: "Elbow (θ3)",
+        desc: "Tekukan lengan",
+        pin: 27
+      },
+      {
+        id: "gripper",
+        name: "Gripper",
+        desc: "End-effector / penjepit",
+        pin: 26
+      }
+    ];
+
+    const actualAngles = {
+      base: 90,
+      shoulder: 90,
+      elbow: 90,
+      gripper: 90
+    };
+
+    const publishTimers = {};
+
+    // ========================================
+    // 2. MEMBUAT KONTROL SETIAP JOINT
+    // ========================================
+
+    function createJointControls() {
+
+      const container =
+        document.getElementById("jointControls");
+
+      container.innerHTML = joints.map(joint => `
+        <div class="control-group">
+
+          <div class="label-row">
+
+            <div>
+              <div class="joint-name">
+                ${joint.name}
+              </div>
+
+              <div class="joint-desc">
+                ${joint.desc} • GPIO ${joint.pin}
+              </div>
+            </div>
+
+            <div class="angle-val">
+              <span id="val-${joint.id}">90</span>°
+            </div>
+
+          </div>
+
+          <div class="input-row">
+
+            <input
+              type="range"
+              id="slider-${joint.id}"
+              class="motion-control"
+              min="0"
+              max="180"
+              step="1"
+              value="90"
+              oninput="updateJoint('${joint.id}', this.value)"
+              disabled
+            >
+
+            <input
+              type="number"
+              id="input-${joint.id}"
+              class="motion-control"
+              min="0"
+              max="180"
+              step="1"
+              value="90"
+              onchange="updateJoint('${joint.id}', this.value)"
+              disabled
+            >
+
+          </div>
+
+          <div class="range-label">
+            <span>0°</span>
+            <span>Target sudut</span>
+            <span>180°</span>
+          </div>
+
+        </div>
+      `).join("");
+    }
+
+    // ========================================
+    // 3. SYSTEM ACTIVITY LOG
+    // ========================================
+
+    function addLog(message, type = "info") {
+
+      const log =
+        document.getElementById("activityLog");
+
+      const time =
+        new Date().toLocaleTimeString("id-ID");
+
+      const line = document.createElement("div");
+
+      line.className = `log-${type}`;
+      line.textContent = `[${time}] ${message}`;
+
+      log.prepend(line);
+
+      while (log.children.length > 60) {
+        log.removeChild(log.lastChild);
+      }
+    }
+
+    // ========================================
+    // 4. STATUS KONEKSI
+    // ========================================
+
+    function setBadge(id, text, status) {
+
+      const badge = document.getElementById(id);
+
+      badge.textContent = text;
+      badge.className = `badge ${status}`;
+    }
+
+    function canMove() {
+
+      return brokerConnected &&
+             deviceOnline &&
+             telemetryReady &&
+             !limitActive &&
+             client &&
+             client.connected &&
+             Date.now() - lastTelemetryTime < 15000;
+    }
+
+    function clearPendingCommands() {
+
+      Object.values(publishTimers).forEach(timer => {
+        clearTimeout(timer);
+      });
+    }
+
+    function updateControlState() {
+
+      const enabled = Boolean(canMove());
+
+      document.querySelectorAll(".motion-control")
+        .forEach(element => {
+          element.disabled = !enabled;
+        });
+
+      if (!enabled) {
+        clearPendingCommands();
+      }
+    }
+
+    // ========================================
+    // 5. SISTEM PENGAMAN
+    // ========================================
+
+    function renderSafety() {
+
+      const panel =
+        document.getElementById("safetyPanel");
+
+      const title =
+        document.getElementById("safetyTitle");
+
+      const desc =
+        document.getElementById("safetyDesc");
+
+      const status =
+        document.getElementById("limitStatus");
+
+      const armColor = limitActive
+        ? "#f87171"
+        : "#38bdf8";
+
+      document.getElementById("arm1")
+        .setAttribute("stroke", armColor);
+
+      document.getElementById("arm2")
+        .setAttribute("stroke", armColor);
+
+      if (!brokerConnected ||
+          !deviceOnline ||
+          !telemetryReady) {
+
+        panel.className = "safety-panel unknown";
+
+        title.textContent =
+          "MENUNGGU STATUS PENGAMAN";
+
+        desc.textContent =
+          "Kontrol dinonaktifkan sampai telemetri ESP32 diterima.";
+
+        status.textContent = "--";
+        status.style.color = "#fbbf24";
+
+      } else if (limitActive) {
+
+        panel.className = "safety-panel danger";
+
+        title.textContent =
+          "⚠ LIMIT REACHED — SAFETY STOP";
+
+        desc.textContent =
+          "Limit Switch aktif. Gerakan dihentikan oleh ESP32. " +
+          "Nonaktifkan Limit Switch di Wokwi untuk melanjutkan.";
+
+        status.textContent = "AKTIF";
+        status.style.color = "#f87171";
+
+      } else {
+
+        panel.className = "safety-panel";
+
+        title.textContent =
+          "✓ SYSTEM NORMAL";
+
+        desc.textContent =
+          "Limit Switch tidak aktif. Robot siap dikendalikan.";
+
+        status.textContent = "NORMAL";
+        status.style.color = "#4ade80";
+      }
+
+      updateControlState();
+    }
+
+    function updateSafety(active) {
+
+      const changed = limitActive !== active;
+
+      limitActive = active;
+
+      if (changed) {
+
+        if (active) {
+          clearPendingCommands();
+
+          addLog(
+            "LIMIT REACHED! Gerakan dihentikan.",
+            "danger"
+          );
+
+        } else {
+
+          addLog(
+            "Limit Switch NORMAL.",
+            "success"
+          );
+        }
+      }
+
+      renderSafety();
+    }
+
+    // ========================================
+    // 6. KONEKSI KE MQTT BROKER
+    // ========================================
+
+    function connectMQTT() {
+
+      const id = document
+        .getElementById("deviceId")
+        .value.trim();
+
+      if (!/^[a-zA-Z0-9_-]+$/.test(id)) {
+
+        addLog(
+          "Device ID tidak valid.",
+          "danger"
+        );
+
+        return;
+      }
+
+      if (typeof mqtt === "undefined") {
+
+        addLog(
+          "Library MQTT.js gagal dimuat.",
+          "danger"
+        );
+
+        return;
+      }
+
+      clearPendingCommands();
+
+      if (client) {
+        const oldClient = client;
+        client = null;
+        oldClient.end(true);
+      }
+
+      activeDeviceId = id;
+
+      brokerConnected = false;
+      deviceOnline = false;
+      telemetryReady = false;
+      limitActive = true;
+      lastTelemetryTime = 0;
+
+      setBadge(
+        "brokerStatus",
+        "Menghubungkan...",
+        "waiting"
+      );
+
+      setBadge(
+        "deviceStatus",
+        "Menunggu",
+        "waiting"
+      );
+
+      renderSafety();
+
+      addLog("Menghubungkan ke HiveMQ...");
+
+      const connection = mqtt.connect(brokerUrl, {
+        clientId: "web_arm_" +
+          Math.random().toString(16).slice(2),
+
+        clean: true,
+        reconnectPeriod: 3000,
+        connectTimeout: 10000,
+        queueQoSZero: false
+      });
+
+      client = connection;
+
+      connection.on("connect", () => {
+
+        if (client !== connection) return;
+
+        brokerConnected = true;
+
+        setBadge(
+          "brokerStatus",
+          "Terhubung",
+          "connected"
+        );
+
+        const topic =
+          `praktikum/${activeDeviceId}`;
+
+        connection.subscribe([
+          `${topic}/telemetry`,
+          `${topic}/status/limit`,
+          `${topic}/status/online`
+        ], error => {
+
+          if (client !== connection) return;
+
+          if (error) {
+
+            addLog(
+              "Gagal subscribe telemetri.",
+              "danger"
+            );
+
+          } else {
+
+            addLog(
+              "Subscribe telemetri berhasil.",
+              "success"
+            );
+          }
+        });
+
+        addLog(
+          "MQTT Broker terhubung.",
+          "success"
+        );
+
+        renderSafety();
+      });
+
+      connection.on("message", (topic, payload, packet) => {
+
+        if (client !== connection) return;
+
+        handleMessage(
+          topic,
+          payload.toString(),
+          packet
+        );
+      });
+
+      connection.on("reconnect", () => {
+
+        if (client !== connection) return;
+
+        setBadge(
+          "brokerStatus",
+          "Menghubungkan ulang",
+          "waiting"
+        );
+      });
+
+      connection.on("close", () => {
+
+        if (client !== connection) return;
+
+        brokerConnected = false;
+        deviceOnline = false;
+        telemetryReady = false;
+
+        setBadge(
+          "brokerStatus",
+          "Terputus",
+          "disconnected"
+        );
+
+        setBadge(
+          "deviceStatus",
+          "Tidak terhubung",
+          "disconnected"
+        );
+
+        renderSafety();
+      });
+
+      connection.on("error", error => {
+
+        if (client !== connection) return;
+
+        addLog(
+          "MQTT Error: " + error.message,
+          "danger"
+        );
+      });
+    }
+
+    // ========================================
+    // 7. MENERIMA DATA DARI ESP32
+    // ========================================
+
+    function handleMessage(topic, message, packet) {
+
+      const prefix =
+        `praktikum/${activeDeviceId}`;
+
+      if (topic === `${prefix}/status/online`) {
+
+        if (message === "OFFLINE") {
+
+          deviceOnline = false;
+          telemetryReady = false;
+
+          setBadge(
+            "deviceStatus",
+            "Offline",
+            "disconnected"
+          );
+
+          addLog("ESP32 Offline.", "warning");
+
+        } else if (message === "ONLINE") {
+
+          if (!deviceOnline) {
+
+            setBadge(
+              "deviceStatus",
+              "Menunggu telemetri",
+              "waiting"
+            );
+          }
+        }
+
+        renderSafety();
+      }
+
+      else if (topic === `${prefix}/status/limit`) {
+
+        // Abaikan status retained lama.
+        if (packet && packet.retain) return;
+
+        updateSafety(message === "LIMIT REACHED");
+      }
+
+      else if (topic === `${prefix}/telemetry`) {
+
+        // Tunggu telemetri baru, bukan data lama.
+        if (packet && packet.retain) return;
+
+        try {
+
+          const data = JSON.parse(message);
+
+          const validAngles = joints.every(joint => {
+
+            const value = data[joint.id];
+
+            return typeof value === "number" &&
+                   Number.isFinite(value) &&
+                   value >= 0 &&
+                   value <= 180;
+          });
+
+          if (!validAngles ||
+              typeof data.limit !== "boolean") {
+
+            addLog(
+              "Format telemetri tidak valid.",
+              "warning"
+            );
+
+            return;
+          }
+
+          if (!deviceOnline) {
+
+            addLog(
+              "Telemetri ESP32 diterima.",
+              "success"
+            );
+          }
+
+          lastTelemetryTime = Date.now();
+          deviceOnline = true;
+          telemetryReady = true;
+
+          setBadge(
+            "deviceStatus",
+            "Online",
+            "connected"
+          );
+
+          updateTelemetry(data);
+
+        } catch (error) {
+
+          addLog(
+            "Gagal membaca telemetri.",
+            "danger"
+          );
+        }
+      }
+    }
+
+    // ========================================
+    // 8. UPDATE TELEMETRI
+    // ========================================
+
+    function updateTelemetry(data) {
+
+      joints.forEach(joint => {
+
+        const angle = data[joint.id];
+
+        actualAngles[joint.id] = angle;
+
+        document
+          .getElementById(`actual-${joint.id}`)
+          .textContent = angle + "°";
+      });
+
+      ["x", "y", "z"].forEach(axis => {
+
+        const value = data[axis];
+
+        const element = document.getElementById(
+          "coord" + axis.toUpperCase()
+        );
+
+        element.textContent =
+          Number.isFinite(value)
+            ? value.toFixed(2)
+            : "--";
+      });
+
+      const mode = data.mode || "IDLE";
+
+      document
+        .getElementById("modeDisplay")
+        .textContent = "MODE: " + mode;
+
+      document
+        .getElementById("lastUpdate")
+        .textContent =
+          new Date().toLocaleTimeString("id-ID");
+
+      document.querySelectorAll(".btn-preset")
+        .forEach(button => {
+          button.classList.remove("active");
+        });
+
+      const activePreset = document.getElementById(
+        "preset-" + mode.toLowerCase()
+      );
+
+      if (activePreset) {
+        activePreset.classList.add("active");
+      }
+
+      updateSafety(data.limit);
+
+      drawRobotArm();
+    }
+
+    // ========================================
+    // 9. KONTROL MANUAL SERVO
+    // ========================================
+
+    function setTargetDisplay(joint, angle) {
+
+      document
+        .getElementById(`val-${joint}`)
+        .textContent = angle;
+
+      document
+        .getElementById(`slider-${joint}`)
+        .value = angle;
+
+      document
+        .getElementById(`input-${joint}`)
+        .value = angle;
+    }
+
+    function updateJoint(joint, value) {
+
+      if (!canMove()) return;
+
+      if (String(value).trim() === "") return;
+
+      let angle = Number(value);
+
+      if (!Number.isFinite(angle)) return;
+
+      angle = Math.round(
+        Math.max(0, Math.min(180, angle))
+      );
+
+      setTargetDisplay(joint, angle);
+
+      // Debounce agar broker tidak menerima
+      // terlalu banyak pesan saat slider digeser.
+
+      clearTimeout(publishTimers[joint]);
+
+      publishTimers[joint] = setTimeout(() => {
+
+        if (!canMove()) return;
+
+        const topic =
+          `praktikum/${activeDeviceId}/cmd/${joint}`;
+
+        client.publish(topic, String(angle), {
+          qos: 0,
+          retain: false
+        });
+
+        addLog(
+          `Target ${joint}: ${angle}°`
+        );
+
+      }, 80);
+    }
+
+    // ========================================
+    // 10. MODE PRESET OTOMATIS
+    // ========================================
+
+    function setPreset(mode) {
+
+      if (!canMove()) {
+
+        addLog(
+          "Perintah preset ditolak.",
+          "warning"
+        );
+
+        return;
+      }
+
+      clearPendingCommands();
+
+      const presets = {
+        home: [90, 90, 90, 90],
+        pick: [45, 135, 60, 20],
+        place: [140, 80, 110, 150]
+      };
+
+      if (!presets[mode]) return;
+
+      joints.forEach((joint, index) => {
+
+        setTargetDisplay(
+          joint.id,
+          presets[mode][index]
+        );
+      });
+
+      const topic =
+        `praktikum/${activeDeviceId}/cmd/preset`;
+
+      // Satu perintah dikirim ke ESP32.
+      // Urutan gerak diatur oleh sketch.ino.
+
+      client.publish(topic, mode, {
+        qos: 0,
+        retain: false
+      });
+
+      addLog(
+        "Preset dikirim: " + mode.toUpperCase(),
+        "success"
+      );
+    }
+
+    // ========================================
+    // 11. VISUALISASI FORWARD KINEMATICS
+    // ========================================
+
+    function drawRobotArm() {
+
+      const rad = Math.PI / 180;
+
+      const theta1 =
+        (actualAngles.base - 90) * rad;
+
+      const theta2 =
+        (actualAngles.shoulder - 90) * rad;
+
+      const theta3 =
+        (actualAngles.elbow - 90) * rad;
+
+      const L1 = 60;
+      const L2 = 60;
+
+      const x0 = 180;
+      const y0 = 150;
+
+      // Posisi joint elbow
+
+      const x1 =
+        x0 + L1 * Math.cos(theta2);
+
+      const y1 =
+        y0 - L1 * Math.sin(theta2);
+
+      // Posisi end-effector
+
+      const x2 =
+        x1 + L2 * Math.cos(theta2 + theta3);
+
+      const y2 =
+        y1 - L2 * Math.sin(theta2 + theta3);
+
+      const arm1 =
+        document.getElementById("arm1");
+
+      arm1.setAttribute("x2", x1);
+      arm1.setAttribute("y2", y1);
+
+      const arm2 =
+        document.getElementById("arm2");
+
+      arm2.setAttribute("x1", x1);
+      arm2.setAttribute("y1", y1);
+      arm2.setAttribute("x2", x2);
+      arm2.setAttribute("y2", y2);
+
+      const elbow =
+        document.getElementById("elbowJoint");
+
+      elbow.setAttribute("cx", x1);
+      elbow.setAttribute("cy", y1);
+
+      const rotation =
+        -(theta2 + theta3) / rad;
+
+      document
+        .getElementById("gripperGroup")
+        .setAttribute(
+          "transform",
+          `translate(${x2} ${y2}) rotate(${rotation})`
+        );
+
+      const opening =
+        5 + actualAngles.gripper / 15;
+
+      document
+        .getElementById("gripperTop")
+        .setAttribute(
+          "d",
+          `M 8 -5 L 16 ${-opening} L 23 ${-opening}`
+        );
+
+      document
+        .getElementById("gripperBottom")
+        .setAttribute(
+          "d",
+          `M 8 5 L 16 ${opening} L 23 ${opening}`
+        );
+
+      const indicator =
+        document.getElementById("baseIndicator");
+
+      indicator.setAttribute(
+        "x2",
+        45 + 22 * Math.cos(theta1)
+      );
+
+      indicator.setAttribute(
+        "y2",
+        245 - 22 * Math.sin(theta1)
+      );
+
+      document
+        .getElementById("baseRotation")
+        .textContent =
+          "Base Rotation: " + actualAngles.base + "°";
+    }
+
+    // ========================================
+    // 12. MONITORING TIMEOUT TELEMETRI
+    // ========================================
+
+    setInterval(() => {
+
+      if (deviceOnline &&
+          Date.now() - lastTelemetryTime > 15000) {
+
+        deviceOnline = false;
+        telemetryReady = false;
+
+        setBadge(
+          "deviceStatus",
+          "Telemetri terputus",
+          "disconnected"
+        );
+
+        addLog(
+          "Tidak ada telemetri baru dari ESP32.",
+          "warning"
+        );
+
+        renderSafety();
+      }
+
+    }, 1000);
+
+    // ========================================
+    // 13. INISIALISASI DASHBOARD
+    // ========================================
+
+    window.addEventListener("load", () => {
+
+      createJointControls();
+
+      renderSafety();
+
+      addLog("Dashboard berhasil dimuat.");
+
+      connectMQTT();
+    });
+
+  </script>
+
+</body>
+</html>
